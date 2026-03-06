@@ -309,6 +309,14 @@ jobs:
       - run: |
           for release in $(echo "$PLAN" | jq --compact-output '.releases[] | select([.artifacts[] | endswith("-npm-package.tar.gz")] | any)'); do
             pkg=$(echo "$release" | jq '.artifacts[] | select(endswith("-npm-package.tar.gz"))' --raw-output)
+            # Ensure run-gws.js carries the execute bit.
+            # cargo-dist generates it as 100644; npm preserves tarball file modes,
+            # so without +x the installed symlink for `gws` fails with Permission denied.
+            tmpdir=$(mktemp -d)
+            tar -xzf "./npm/${pkg}" -C "$tmpdir"
+            chmod +x "$tmpdir/package/run-gws.js"
+            (cd "$tmpdir" && tar -czf - package) > "./npm/${pkg}"
+            rm -rf "$tmpdir"
             npm publish --access public "./npm/${pkg}"
           done
         env:
